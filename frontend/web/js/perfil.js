@@ -157,8 +157,11 @@ function abrirDatos(destino = "nombre") {
 }
 
 // Lo mismo que compara el servidor. Agregar un seminario nuevo no pide otra revisión.
-function cambiaLoRevisado(usuario, datos, { datos: nuevos, fotos }) {
+// En el perfil de deportista no llegan seminarios.
+function cambiaLoRevisado(usuario, datos, seminarios) {
   if (["nombre", "fecha_nacimiento", "grado"].some((campo) => datos[campo].trim() !== usuario[campo])) return true;
+  if (!seminarios) return false;
+  const { datos: nuevos, fotos } = seminarios;
   return usuario.seminarios.some((antes) => {
     const i = nuevos.findIndex((s) => String(s.id) === String(antes.id));
     return i < 0 || (fotos[i] && antes.con_foto) ||
@@ -181,10 +184,33 @@ const RESOLVER = {
   foto: ["foto", "Subir la foto"],
 };
 
+// El deportista adulto puede pedir además el perfil de entrenador. Se aprueba igual que los demás.
+function pintarPedirEntrenador(panel) {
+  panel.innerHTML = html`
+    <h2>¿También eres entrenador?</h2>
+    <p>Puedes tener los dos perfiles en esta misma cuenta y cambiar entre ellos cuando quieras. Tus planes y tus datos no cambian.</p>
+    <p>Para ser entrenador necesitas ser cinturón negro, tener 18 años cumplidos y un seminario de entrenador o juez
+      con la foto de su certificado. El administrador lo revisa antes de aprobarte.</p>
+    <button type="button" class="btn-secundario" id="btn-pedir-entrenador">Pedir perfil de entrenador</button>
+    <p id="pedir-mensaje" class="feedback-msg" aria-live="polite"></p>`;
+  alPulsar(panel, "#btn-pedir-entrenador", async () => {
+    try {
+      guardarSesionUsuario((await enviarAPI("POST", "/auth/perfil-entrenador")).usuario);
+      window.location.replace("./perfil.html?completar=1"); // directo a lo que le falta
+    } catch (error) {
+      mostrarMensaje(porId("pedir-mensaje"), error.message, true);
+    }
+  });
+}
+
 function pintarEstado(usuario) {
   const panel = porId("panel-estado");
-  panel.hidden = usuario.rol !== "entrenador";
-  if (panel.hidden) return;
+  if (usuario.rol !== "entrenador") {
+    panel.hidden = usuario.es_entrenador !== false || usuario.clubes_activos || !(usuario.edad >= 18);
+    if (!panel.hidden) pintarPedirEntrenador(panel);
+    return;
+  }
+  panel.hidden = false;
   const { habilitacion, revision, requisitos, clubes_activos: conClubes } = usuario;
   const [nombre, tono, texto] = ESTADOS_ENTRENADOR[habilitacion.estado] ?? INCOMPLETO;
   const puntos = requisitos.filter((r) => r.codigo !== "foto" || r.cumple || requisitos.find((s) => s.codigo === "seminario").cumple);
@@ -201,17 +227,17 @@ function pintarEstado(usuario) {
       <span>${r.nombre}</span>
       ${!r.cumple && html`<button type="button" class="btn-secundario" data-resolver="${RESOLVER[r.codigo][0]}">${RESOLVER[r.codigo][1]}</button>`}</li>`)}</ul>
     <p class="ayuda-corta">El código de tus deportistas se pone en <a href="./entrenador.html">Mis deportistas</a>${!esHabilitado(usuario) && ", cuando tu perfil esté aprobado"}.</p>
-    ${usuario.puede_pasar_a_deportista && html`<details class="fatiga-form"><summary>Pasar mi cuenta a deportista</summary>
-      <p>Conservas tu correo, tus datos y tus planes. Dejas de tener las funciones de entrenador y se cierran los
-        permisos que te hayan dado. No podrás volver a entrenador con esta cuenta.</p>
-      <button type="button" class="btn-secundario" id="btn-a-deportista">Pasar a deportista</button></details>`}`;
+    ${usuario.puede_pasar_a_deportista && html`<details class="fatiga-form"><summary>Quitar mi perfil de entrenador</summary>
+      <p>Conservas tu correo, tus datos y tus planes, y sigues como deportista. Se cierran los permisos que te hayan
+        dado. Cuando cumplas los requisitos podrás pedir el perfil otra vez.</p>
+      <button type="button" class="btn-secundario" id="btn-a-deportista">Quitar perfil de entrenador</button></details>`}`;
   alPulsar(panel, "[data-resolver]", (boton) => abrirDatos(boton.dataset.resolver));
   alPulsar(panel, "#btn-reenviar", async () => {
     const { mensaje, usuario: actual } = await enviarAPI("POST", "/auth/revision");
     await pintarTodo(actualizarUsuario(actual), mensaje);
   });
   alPulsar(panel, "#btn-a-deportista", async () => {
-    if (!confirm("¿Pasar tu cuenta a deportista? No podrás volver a entrenador con esta cuenta.")) return;
+    if (!confirm("¿Quitar tu perfil de entrenador? Se cierran los permisos que te dieron tus deportistas.")) return;
     entrarComo((await enviarAPI("POST", "/auth/pasar-a-deportista", { confirmar: true })).usuario);
   });
 }
@@ -589,4 +615,5 @@ iniciarPagina(async (usuario) => {
   await pintarTodo(usuario);
   if (usuario.grado_por_corregir) abrirDatos("grado");
   mostrarAvisoPendiente();
+  if (new URLSearchParams(window.location.search).get("completar")) porId("panel-estado").scrollIntoView({ block: "start" });
 });

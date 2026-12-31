@@ -132,10 +132,11 @@ async function canjearCodigo(entrenador, valor) {
       [hashToken(escrito)]
     );
     if (!codigo) return { error: "Ese código no existe. Revísalo letra por letra: no lleva I, L, O, 0 ni 1." };
+    if (codigo.deportista_id === entrenador.id) return { error: "Ese código es tuyo. Dáselo a tu entrenador." };
     const error = porQueNoSirve(codigo);
     if (error) return { error };
     const [[deportista]] = await conn.query(
-      "SELECT id, nombre FROM usuarios WHERE id = ? AND rol = 'practicante' FOR UPDATE",
+      "SELECT id, nombre FROM usuarios WHERE id = ? FOR UPDATE",
       [codigo.deportista_id]
     );
     if (!deportista) return { error: "Ese código ya no sirve. Pide otro." };

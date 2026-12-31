@@ -9,7 +9,7 @@ const {
   gradoEfectivo
 } = require("../../../shared/grados");
 const { calcularEdad, hoyIso } = require("../../../shared/perfilDeportista");
-const { crearAcceso, cerrarAcceso, cerrarOtrosAccesos } = require("../services/accesoService");
+const { crearAcceso, cerrarAcceso, cerrarOtrosAccesos, usarPerfil } = require("../services/accesoService");
 const { buscarClubPorCodigo, estadoInicial } = require("../services/clubService");
 const { CLUBES_ACTIVOS } = require("../config/funciones");
 const {
@@ -24,6 +24,8 @@ const { cerrarAccesosDelEntrenador } = require("../services/compartirService");
 const { listarTests, sugerencia } = require("../services/testService");
 const {
   REGLAS,
+  NO_CUMPLE,
+  nivelDe,
   cumpleRequisitos,
   puedeUsarCodigos,
   JOIN_AUTORIZACION,
@@ -140,7 +142,7 @@ function leerCuestionario(body, actual) {
   return datos;
 }
 
-// Quien no cumple para ser entrenador puede seguir como deportista. Es el único cambio de rol.
+// Quien no cumple para ser entrenador puede quitarse ese perfil y seguir solo como deportista.
 const puedePasarADeportista = (u) =>
   !CLUBES_ACTIVOS && u.rol === "entrenador" && !cumpleRequisitos(u);
 
@@ -157,9 +159,10 @@ async function pasosDe(u) {
   };
 }
 
-async function usuarioPublico(id) {
+// `perfil`: el que se está usando. Al entrar, el último que usó. Una cuenta de deportista solo tiene uno.
+async function usuarioPublico(id, perfil) {
   const [[fila]] = await pool.query(
-    `SELECT u.id, u.nombre, u.email, u.rol, u.deporte, u.modalidad, u.nivel, u.fecha_nacimiento, u.grado,
+    `SELECT u.id, u.nombre, u.email, u.rol, u.ultimo_perfil, u.deporte, u.modalidad, u.nivel, u.fecha_nacimiento, u.grado,
             u.club_id, u.club_estado, u.club_desde, u.comparte_historial, u.pausa_entrenamiento,
             u.dias_disponibles, u.lesion, u.lesion_en, u.lesion_zona, u.institucion, u.proximo_torneo,
             u.cuestionario_pendiente, u.privacidad_version, u.acudiente_en, u.correo_confirmado_en, c.nombre AS club_nombre, ${CAMPOS_HABILITACION},
@@ -168,7 +171,9 @@ async function usuarioPublico(id) {
      LEFT JOIN usuarios quien ON quien.id = aut.autorizado_por WHERE u.id = ?`,
     [id]
   );
-  const { privacidad_version, acudiente_en, correo_confirmado_en, ...visibles } = fila;
+  const { privacidad_version, acudiente_en, correo_confirmado_en, ultimo_perfil, ...visibles } = fila;
+  const esEntrenador = fila.rol === "entrenador";
+  if (esEntrenador) visibles.rol = perfil ?? ultimo_perfil ?? fila.rol;
   const u = await conLesionVigente(pool, visibles);
   const esDeportista = u.rol === "practicante";
   const club = CLUBES_ACTIVOS ? {} : { club_id: null, club_estado: null, club_desde: null, club_nombre: null };
@@ -177,6 +182,7 @@ async function usuarioPublico(id) {
   return {
     ...u,
     ...club,
+    es_entrenador: esEntrenador, // la cuenta tiene los dos perfiles
     clubes_activos: CLUBES_ACTIVOS,
     privacidad_pendiente: privacidad.pendiente(fila),
     con_acudiente: Boolean(acudiente_en),
@@ -195,7 +201,7 @@ async function usuarioPublico(id) {
     requisitos: esDeportista ? [] : requisitosDe(u, seminarios),
     // Al administrador no se le revisa: él mismo queda aprobado.
     cambios_piden_revision:
-      !esDeportista && !CLUBES_ACTIVOS && habilitacion(u).estado === "habilitado" && !(await esAdministrador(pool, u.id)),
+      esEntrenador && !CLUBES_ACTIVOS && habilitacion(u).estado === "habilitado" && !(await esAdministrador(pool, u.id)),
     necesita_cuestionario: necesitaCuestionario(u),
     datos_faltantes: datosFaltantes(u),
     disponibilidad: esDeportista ? await estadoVigente(pool, u) : null,
@@ -330,7 +336,7 @@ async function cerrarSesion(req, res, next) {
 
 async function verPerfil(req, res, next) {
   try {
-    res.json({ usuario: await usuarioPublico(req.usuario.id) });
+    res.json({ usuario: await usuarioPublico(req.usuario.id, req.usuario.rol) });
   } catch (error) {
     next(error);
   }
@@ -345,8 +351,7 @@ const SE_REVISA = ["nombre", "fecha_nacimiento", "grado", "seminarios"];
 async function actualizarPerfil(req, res, next) {
   try {
     const { body, usuario } = req;
-    const esDeportista = usuario.rol === "practicante";
-    const actual = await usuarioPublico(usuario.id);
+    const actual = await usuarioPublico(usuario.id, usuario.rol);
     const valor = (campo, leer) => (body[campo] === undefined ? actual[campo] : leer(body[campo]));
     const nacimiento = valor("fecha_nacimiento", validarNacimiento);
     const datos = {
@@ -358,7 +363,8 @@ async function actualizarPerfil(req, res, next) {
       ...leerCuestionario(body, actual),
       ...privacidad.leerAcudiente(body, nacimiento, actual.con_acudiente)
     };
-    const sinRevisar = esDeportista || !SE_REVISA.some((campo) => body[campo] !== undefined);
+    // Cuenta la cuenta, no el perfil en uso: cambiar de perfil no sirve para saltarse la revisión.
+    const sinRevisar = !usuario.es_entrenador || !SE_REVISA.some((campo) => body[campo] !== undefined);
     const revisionId = await enTransaccion(async (conn) => {
       if (sinRevisar) {
         await conn.query("UPDATE usuarios SET ? WHERE id = ?", [datos, usuario.id]);
@@ -373,7 +379,7 @@ async function actualizarPerfil(req, res, next) {
       return sincronizarRevision(conn, usuario.id);
     });
     notificarRevision(pool, revisionId);
-    res.json({ mensaje: "Perfil guardado", usuario: await usuarioPublico(usuario.id) });
+    res.json({ mensaje: "Perfil guardado", usuario: await usuarioPublico(usuario.id, usuario.rol) });
   } catch (error) {
     next(error);
   }
@@ -446,7 +452,7 @@ async function aceptarPrivacidad(req, res, next) {
       ...privacidad.leerAcudiente(body, usuario.fecha_nacimiento, Boolean(usuario.acudiente_en))
     };
     await pool.query("UPDATE usuarios SET ? WHERE id = ?", [datos, usuario.id]);
-    res.json({ mensaje: "Guardado", usuario: await usuarioPublico(usuario.id) });
+    res.json({ mensaje: "Guardado", usuario: await usuarioPublico(usuario.id, usuario.rol) });
   } catch (error) {
     next(error);
   }
@@ -508,7 +514,7 @@ async function confirmarCorreo(req, res, next) {
 async function pedirOtraRevision(req, res, next) {
   try {
     await reenviarRevision(pool, req.usuario.id);
-    res.json({ mensaje: "Enviado. Te avisaremos cuando lo revisen.", usuario: await usuarioPublico(req.usuario.id) });
+    res.json({ mensaje: "Enviado. Te avisaremos cuando lo revisen.", usuario: await usuarioPublico(req.usuario.id, req.usuario.rol) });
   } catch (error) {
     next(error);
   }
@@ -526,6 +532,56 @@ async function pasarADeportista(req, res, next) {
       await conn.query("UPDATE usuarios SET rol = 'practicante', cuestionario_pendiente = 1 WHERE id = ?", [id]);
     });
     res.json({ mensaje: "Tu cuenta ahora es de deportista.", usuario: await usuarioPublico(id) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * El deportista pide además el perfil de entrenador. No aprueba nada: después sube su seminario y pasa
+ * por la misma revisión del administrador que cualquier otro. Lo suyo como deportista no cambia.
+ */
+async function agregarPerfilEntrenador(req, res, next) {
+  try {
+    const { id } = req.usuario;
+    const revisionId = await enTransaccion(async (conn) => {
+      const [[u]] = await conn.query("SELECT * FROM usuarios WHERE id = ? FOR UPDATE", [id]);
+      if (u.rol === "entrenador") throw errorHttp(409, "Tu cuenta ya tiene perfil de entrenador.");
+      if (!u.fecha_nacimiento || !u.grado) {
+        throw errorHttp(400, "Primero completa en Mi perfil tu fecha de nacimiento y tu cinturón.");
+      }
+      const impedimento = NO_CUMPLE[nivelDe(u)];
+      if (impedimento) throw errorHttp(403, impedimento);
+      // Ser miembro de un club como deportista no lo aprueba como entrenador de ese club.
+      const { lesion, lesion_zona } = await conLesionVigente(conn, u);
+      await conn.query("UPDATE usuarios SET ? WHERE id = ?", [
+        { rol: "entrenador", ultimo_perfil: "practicante", lesion, lesion_zona, club_estado: u.club_id ? "pendiente" : null },
+        id
+      ]);
+      await usarPerfil(conn, req.usuario, req.token, "entrenador");
+      // En sus otros equipos sigue como deportista hasta que cambie.
+      await conn.query("UPDATE accesos SET perfil = 'practicante' WHERE usuario_id = ? AND perfil IS NULL", [id]);
+      await anularRevision(conn, id);
+      return sincronizarRevision(conn, id); // si ya tenía seminario y foto, entra en la lista
+    });
+    notificarRevision(pool, revisionId);
+    res.json({ mensaje: "Ya puedes completar tu perfil de entrenador.", usuario: await usuarioPublico(id, "entrenador") });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Solo cambia lo que se ve y se usa en esta sesión. Los permisos de entrenador se revisan aparte.
+async function cambiarPerfil(req, res, next) {
+  try {
+    const { usuario } = req;
+    const perfil = opcion(req.body.perfil, "Perfil", ["entrenador", "practicante"]);
+    if (!usuario.es_entrenador && perfil === "entrenador") throw errorHttp(403, "Tu cuenta no tiene perfil de entrenador.");
+    if (usuario.es_entrenador) {
+      await usarPerfil(pool, usuario, req.token, perfil);
+      await pool.query("UPDATE usuarios SET ultimo_perfil = ? WHERE id = ?", [perfil, usuario.id]);
+    }
+    res.json({ mensaje: "Listo", usuario: await usuarioPublico(usuario.id, perfil) });
   } catch (error) {
     next(error);
   }
@@ -551,5 +607,7 @@ module.exports = {
   confirmarCorreo,
   pedirOtraRevision,
   pasarADeportista,
+  agregarPerfilEntrenador,
+  cambiarPerfil,
   listarGrados
 };

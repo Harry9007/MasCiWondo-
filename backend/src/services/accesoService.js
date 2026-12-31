@@ -20,8 +20,9 @@ async function crearAcceso(usuarioId) {
     usuarioId,
   ]);
   await pool.query(
-    "INSERT INTO accesos (usuario_id, token_hash, expira_en) VALUES (?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? DAY))",
-    [usuarioId, hashToken(token), DIAS_ACCESO]
+    `INSERT INTO accesos (usuario_id, token_hash, expira_en, perfil)
+     SELECT id, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? DAY), ultimo_perfil FROM usuarios WHERE id = ?`,
+    [hashToken(token), DIAS_ACCESO, usuarioId]
   );
   return token;
 }
@@ -33,9 +34,20 @@ const cerrarAcceso = (token) =>
 const cerrarOtrosAccesos = (conn, usuarioId, token) =>
   conn.query("DELETE FROM accesos WHERE usuario_id = ? AND token_hash <> ?", [usuarioId, hashToken(token)]);
 
+/**
+ * `usuarios.rol` dice qué puede ser la cuenta: 'entrenador' tiene los dos perfiles. Con cuál se está
+ * usando se guarda en cada sesión, así que el celular y el computador pueden ir distintos.
+ * En req.usuario, `rol` es el perfil en uso y `es_entrenador` dice si la cuenta tiene los dos.
+ */
+const PERFIL_EN_USO = "IF(u.rol = 'entrenador', COALESCE(a.perfil, u.rol), u.rol)";
+
+async function usarPerfil(conn, { id }, token, perfil) {
+  await conn.query("UPDATE accesos SET perfil = ? WHERE usuario_id = ? AND token_hash = ?", [perfil, id, hashToken(token)]);
+}
+
 async function buscarUsuarioPorToken(token) {
   const [filas] = await pool.query(
-    `SELECT u.id, u.nombre, u.email, u.rol, u.modalidad, u.nivel, u.fecha_nacimiento, u.grado,
+    `SELECT u.id, u.nombre, u.email, ${PERFIL_EN_USO} AS rol, u.rol = 'entrenador' AS es_entrenador, u.modalidad, u.nivel, u.fecha_nacimiento, u.grado,
             u.club_id, u.club_estado, u.club_desde, u.comparte_historial, u.deporte, u.lesion_en,
             u.privacidad_version, u.acudiente_en, u.correo_confirmado_en, ${CAMPOS_HABILITACION}
      FROM accesos a JOIN usuarios u ON u.id = a.usuario_id ${JOIN_AUTORIZACION}
@@ -53,7 +65,7 @@ const visibleParaClub = (alias, fecha) =>
 /**
  * Condición SQL: el deportista `alias` (fila de usuarios) está a la vista de este entrenador.
  * Es el único lugar que lo decide para listas, planes, sesiones y rutinas.
- * - Por código: el deportista le dio acceso y no lo ha retirado.
+ * - Por código: la persona le dio acceso y no lo ha retirado, aunque también sea entrenadora.
  * - Por club, si los clubes están activos: es miembro aprobado del suyo.
  * Con `fecha` (una columna) aplica también desde qué día ve, salvo que le compartan el historial.
  */
@@ -67,12 +79,12 @@ function condicionDeportista(usuario, alias, fecha = null) {
     params.push(usuario.id);
   }
   if (esEntrenadorDeClub(usuario)) {
-    partes.push(`(${alias}.club_estado = 'aprobado' AND ${alias}.club_id = ?
+    partes.push(`(${alias}.rol = 'practicante' AND ${alias}.club_estado = 'aprobado' AND ${alias}.club_id = ?
       ${fecha ? `AND ${visibleParaClub(alias, fecha)}` : ""})`);
     params.push(usuario.club_id);
   }
   if (partes.length === 0) return { sql: "FALSE", params };
-  return { sql: `(${alias}.rol = 'practicante' AND (${partes.join(" OR ")}))`, params };
+  return { sql: `(${partes.join(" OR ")})`, params };
 }
 
 /**
@@ -218,6 +230,7 @@ module.exports = {
   cerrarAcceso,
   cerrarOtrosAccesos,
   buscarUsuarioPorToken,
+  usarPerfil,
   esEntrenadorDeClub,
   condicionAcceso,
   condicionDeportista,

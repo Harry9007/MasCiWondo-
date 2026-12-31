@@ -108,6 +108,18 @@ function pintarMenu(usuario, { esAdmin = false, pendientes = {} } = {}) {
 }
 const ES_ANGOSTA = window.matchMedia("(max-width: 999.98px)");
 
+// Solo para la cuenta que tiene los dos perfiles.
+const NOMBRES_PERFIL = { practicante: "Deportista", entrenador: "Entrenador" };
+const htmlCambioPerfil = (usuario) => html`<div class="cambio-perfil" role="group" aria-label="Perfil que estás usando">${Object.entries(NOMBRES_PERFIL).map(
+  ([perfil, nombre]) => html`<button type="button" data-perfil="${perfil}" aria-pressed="${perfil === usuario.rol ? "true" : "false"}">${icono(perfil === "entrenador" ? "grupo" : "cinturon")} ${nombre}</button>`
+)}</div>`;
+
+async function cambiarPerfil(perfil) {
+  const { usuario } = await enviarAPI("POST", "/auth/cambiar-perfil", { perfil });
+  guardarSesionUsuario(usuario);
+  window.location.assign(paginaInicial(usuario));
+}
+
 function pintarEncabezado(usuario) {
   document.body.classList.add("con-menu");
   const principal = document.querySelector("main");
@@ -120,8 +132,9 @@ function pintarEncabezado(usuario) {
     <div class="quien">
       <span class="quien-nombre">${usuario.nombre}</span>
       <span id="mi-cinturon">${franjaCinturon(usuario)}</span>
-      <span class="quien-rol subtitulo">${usuario.rol === "entrenador" ? "Entrenador" : "Deportista"}</span>
+      ${!usuario.es_entrenador && html`<span class="quien-rol subtitulo">${NOMBRES_PERFIL[usuario.rol]}</span>`}
     </div>
+    ${usuario.es_entrenador && htmlCambioPerfil(usuario)}
     <button type="button" id="btn-cerrar-sesion" class="btn-menu">${icono("salir")} Salir</button>`;
   document.body.prepend(encabezado);
   document.body.insertAdjacentHTML("afterbegin", html`<a class="saltar" href="#${principal.id}">Saltar al contenido</a>`);
@@ -136,6 +149,9 @@ function pintarEncabezado(usuario) {
   pintarMenu(usuario);
   pintarAvisos(usuario);
 
+  alPulsar(encabezado, "[data-perfil]", async ({ dataset }) => {
+    if (dataset.perfil !== usuario.rol) await cambiarPerfil(dataset.perfil);
+  });
   porId("btn-cerrar-sesion").addEventListener("click", async () => {
     try {
       await enviarAPI("POST", "/auth/logout");
@@ -248,6 +264,8 @@ async function iniciarPagina(arrancar) {
   if (app) app.innerHTML = html`<p role="status">Cargando…</p>`;
   try {
     const usuario = await refrescarUsuario();
+    // Cambió de perfil en otra pestaña: se vuelve a pintar con el menú que toca.
+    if (usuario.rol !== guardado.rol) return window.location.reload();
     if (usuario.privacidad_pendiente) return pedirPrivacidad(app, usuario.privacidad_pendiente);
     pintarAvisosDelPrograma();
     if (usuario.rol === "entrenador") await llenarListasDeportistas();

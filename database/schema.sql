@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
   acudiente_nombre VARCHAR(120) NULL, -- adulto que dio permiso, si es menor de edad
   acudiente_en TIMESTAMP NULL,
   correo_confirmado_en TIMESTAMP NULL,
+  ultimo_perfil ENUM('entrenador', 'practicante') NULL, -- si tiene los dos perfiles, con cuál entra
   creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_usuarios_entrenador (entrenador_id)
 );
@@ -212,6 +213,7 @@ CREATE TABLE IF NOT EXISTS accesos (
   token_hash CHAR(64) NOT NULL,
   creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   expira_en DATETIME NOT NULL,
+  perfil ENUM('entrenador', 'practicante') NULL, -- perfil en uso en esta sesión, si la cuenta tiene los dos
   UNIQUE INDEX uq_acceso_token (token_hash),
   INDEX idx_acceso_usuario (usuario_id),
   CONSTRAINT fk_acceso_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE

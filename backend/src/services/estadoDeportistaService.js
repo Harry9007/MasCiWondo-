@@ -107,7 +107,7 @@ async function exigirPuedeGenerar(conn, deportistaId, usuario) {
     throw errorHttp(
       400,
       usuario.id === deportista.id
-        ? `Antes de generar completa en ${deportista.rol === "entrenador" ? "Mi entrenamiento" : "Mi perfil"}: ${faltan.join(", ")}.`
+        ? `Antes de generar completa en ${usuario.rol === "entrenador" ? "Mi entrenamiento" : "Mi perfil"}: ${faltan.join(", ")}.`
         : `Antes de crear su plan, el deportista debe completar en su perfil: ${faltan.join(", ")}.`
     );
   }

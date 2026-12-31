@@ -61,7 +61,7 @@ function pintarLista(usuario, planes) {
       : html`<section class="panel">${propios.length === 0
           ? vacioCon("Todavía no tienes planes. Crea el primero: son unas preguntas cortas.", crear("", "Crear un plan"))
           : html`<ul class="lista-sesiones">${propios.map(tarjetaPlan)}</ul>`}</section>
-        ${seccionPlanes("Mis modelos", modelos)}`}
+        ${!usuario.es_entrenador && seccionPlanes("Mis modelos", modelos)}`}
     ${esEntrenador && html`<p>¿Quieres elegir el modelo de periodización o hacer una plantilla? ${esHabilitado(usuario)
       ? html`<a href="${RUTA_WEB}macrociclo.html">Crear con opciones avanzadas</a>`
       : html`Podrás cuando tu perfil de entrenador esté aprobado. <a href="./perfil.html">Ver qué me falta</a>`}</p>`}`;

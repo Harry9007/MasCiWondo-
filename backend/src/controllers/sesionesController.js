@@ -98,8 +98,9 @@ async function leerSesion(sesionId, usuario) {
  * null si puede, o el motivo para no hacerlo.
  */
 async function motivoNoModificable(sesion, usuario) {
-  if (usuario.rol === "entrenador") {
-    if (sesion.es_modelo || sesion.deportista_id === usuario.id) return null;
+  // Con lo propio valen las reglas del deportista: quien también es entrenador puede tener el suyo.
+  if (usuario.rol === "entrenador" && sesion.deportista_id !== usuario.id) {
+    if (sesion.es_modelo) return null;
     const { mensaje } = habilitacion(usuario);
     if (mensaje) return mensaje;
     if (sesion.deportista_id === null) return null;

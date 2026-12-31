@@ -7,6 +7,8 @@ const {
   actualizarPerfil,
   pedirOtraRevision,
   pasarADeportista,
+  agregarPerfilEntrenador,
+  cambiarPerfil,
   cambiarClave,
   olvideMiClave,
   restablecer,
@@ -41,5 +43,7 @@ router.put("/perfil", exigirSesion, exigirPrivacidad, actualizarPerfil);
 router.post("/clave", exigirSesion, cambiarClave);
 router.post("/revision", exigirSesion, exigirRol("entrenador"), pedirOtraRevision);
 router.post("/pasar-a-deportista", exigirSesion, exigirRol("entrenador"), pasarADeportista);
+router.post("/perfil-entrenador", exigirSesion, exigirPrivacidad, agregarPerfilEntrenador);
+router.post("/cambiar-perfil", exigirSesion, cambiarPerfil);
 
 module.exports = router;

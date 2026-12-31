@@ -43,7 +43,7 @@ const PREGUNTAS = [
 
 // El grado y el nacimiento del entrenador los revisa el administrador: aquí solo se piden si faltan.
 const preguntasDe = (usuario) =>
-  usuario.rol === "entrenador" && usuario.perfil_completo ? PREGUNTAS.slice(2) : PREGUNTAS;
+  (usuario.es_entrenador || usuario.rol === "entrenador") && usuario.perfil_completo ? PREGUNTAS.slice(2) : PREGUNTAS;
 
 const FALTAN = {
   "fecha de nacimiento": 0,

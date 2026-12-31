@@ -17,10 +17,13 @@ async function exigirSesion(req, res, next) {
   }
 }
 
-const exigirRol = (rol) => (req, res, next) =>
-  req.usuario.rol === rol
-    ? next()
-    : res.status(403).json({ error: "Tu tipo de cuenta no puede hacer esto" });
+const exigirRol = (rol) => (req, res, next) => {
+  if (req.usuario.rol === rol) return next();
+  const error = req.usuario.es_entrenador
+    ? `Estás en otro perfil. Cambia a ${rol === "entrenador" ? "Entrenador" : "Deportista"} para hacer esto.`
+    : "Tu tipo de cuenta no puede hacer esto";
+  res.status(403).json({ error });
+};
 
 /**
  * Un entrenador sin habilitar puede consultar, y crear o cambiar solo lo que no es de nadie más:

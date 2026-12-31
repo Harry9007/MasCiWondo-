@@ -931,3 +931,115 @@ prueba("cambiar contraseña: pide la actual y cierra las otras sesiones", async 
     await cambiar(429, "nueva-clave", "otra-distinta");
   }
 });
+
+// --- Una misma cuenta como deportista y entrenador ---
+
+const cambiarA = (quien, perfil) => ok("POST", "/auth/cambiar-perfil", quien, { perfil });
+const entrar = async (quien) => {
+  const { token, usuario } = await ok("POST", "/auth/login", null, { email: quien.email, password: "clave-de-prueba" });
+  return { ...quien, token, usuario };
+};
+
+prueba("dos perfiles: el deportista pide ser entrenador, conserva lo suyo y solo lo aprueba el administrador", async () => {
+  const d = await deportista();
+  const { macrociclo_id } = await generar(d);
+  const suEntrenador = await entrenador();
+  await canjear(suEntrenador, await codigoDe(d));
+  await falla(403, "POST", "/auth/cambiar-perfil", d, { perfil: "entrenador" });
+
+  const otroEquipo = await entrar(d);
+  const { usuario } = await ok("POST", "/auth/perfil-entrenador", d, {});
+  assert.deepEqual([usuario.rol, usuario.es_entrenador, usuario.habilitacion.estado], ["entrenador", true, "incompleto"]);
+  await falla(409, "POST", "/auth/perfil-entrenador", d, {});
+  assert.equal((await perfil(otroEquipo)).rol, "practicante"); // los otros equipos no cambian solos
+  assert.equal((await entrar(d)).usuario.rol, "practicante"); // y mientras no elija, entra como siempre
+
+  // Sin aprobar no usa códigos, y cambiar de perfil no lo aprueba.
+  const alumno = await deportista();
+  const codigo = await codigoDe(alumno);
+  await falla(403, "POST", "/compartir/canjear", d, { codigo });
+  await ok("PUT", "/auth/perfil", d, { seminarios: [SEMINARIO] });
+  await subirFoto(d, (await perfil(d)).seminarios[0].id);
+  await cambiarA(d, "practicante");
+  assert.match(await falla(403, "POST", "/compartir/canjear", d, { codigo }), /Cambia a Entrenador/);
+  await cambiarA(d, "entrenador");
+  assert.equal((await perfil(d)).habilitacion.estado, "en_revision");
+  await falla(403, "POST", "/compartir/canjear", d, { codigo });
+
+  // Lo aprueban aunque en ese momento esté usando el otro perfil.
+  await cambiarA(d, "practicante");
+  await ok("POST", `/admin/revisiones/${(await revisionDe(d)).id}/aprobar`, await elAdmin(), {});
+  const comoDeportista = await perfil(d);
+  assert.deepEqual([comoDeportista.rol, comoDeportista.habilitacion, comoDeportista.pasos.plan], ["practicante", null, true]);
+  assert.ok((await ok("GET", "/macrociclos", d)).macrociclos.some((p) => p.id === macrociclo_id));
+  await falla(403, "GET", "/deportistas", d);
+
+  const { usuario: listo } = await cambiarA(d, "entrenador");
+  assert.equal(listo.habilitacion.estado, "habilitado");
+  await canjear(d, codigo);
+  assert.deepEqual((await ok("GET", "/deportistas", d)).deportistas.map((x) => x.id), [alumno.id]);
+  assert.ok((await ok("GET", "/macrociclos", d)).macrociclos.some((p) => p.id === macrociclo_id && p.es_propio));
+  assert.equal((await entrar(d)).usuario.rol, "entrenador"); // recuerda el último que eligió
+
+  // Su entrenador lo sigue viendo, use el perfil que use; y su alumno no lo ve en pausa.
+  for (const cual of ["entrenador", "practicante"]) {
+    await cambiarA(d, cual);
+    assert.ok((await ok("GET", "/deportistas", suEntrenador)).deportistas.some((x) => x.id === d.id), cual);
+    assert.equal((await ok("GET", "/compartir", alumno)).entrenadores[0].en_pausa, false);
+  }
+  // Como deportista no ve a sus alumnos.
+  const { macrociclo_id: deAlumno } = await generar(alumno);
+  await falla(404, "GET", `/macrociclos/${deAlumno}/detalle`, d);
+});
+
+prueba("dos perfiles: no sirven para saltarse la revisión, el bloqueo ni el código propio", async () => {
+  const e = await entrenador();
+  await ok("PUT", "/auth/perfil", e, PARA_ENTRENAR);
+  await cambiarA(e, "practicante");
+  const propio = await codigoDe(e);
+  // Guardar el formulario igual no pide revisión; cambiar el cinturón, sí, también desde Deportista.
+  const p = await perfil(e);
+  await ok("PUT", "/auth/perfil", e, { nombre: p.nombre, grado: p.grado, fecha_nacimiento: p.fecha_nacimiento });
+  await cambiarA(e, "entrenador");
+  assert.equal((await perfil(e)).habilitacion.estado, "habilitado");
+  assert.match(await falla(400, "POST", "/compartir/canjear", e, { codigo: propio }), /es tuyo/);
+
+  // Su propio entrenador lo bloquea: tampoco puede cambiar ni crear desde el perfil de entrenador.
+  const { detalle } = await generar(e, { practicante_id: e.id });
+  const jefe = await entrenador();
+  await canjear(jefe, propio);
+  await ok("POST", `/deportistas/${e.id}/estado`, jefe, { estado: "bloqueado", motivo: "Rodilla", fecha_inicio: HOY });
+  await falla(403, "PUT", `/sesiones/${detalle.sesiones[0].id}`, e, cambiosDe(detalle.sesiones[0]));
+  await falla(403, "POST", "/macrociclos/generar", e, { ...PLAN, practicante_id: e.id });
+
+  await cambiarA(e, "practicante");
+  await ok("PUT", "/auth/perfil", e, { grado: "2dan" });
+  await cambiarA(e, "entrenador");
+  assert.equal((await perfil(e)).habilitacion.estado, "en_revision");
+});
+
+prueba("dos perfiles: quien no cumple no puede pedirlo, y las cuentas de antes siguen igual", async () => {
+  await falla(400, "POST", "/auth/perfil-entrenador", await cuenta("practicante"), {});
+  for (const cambios of [{ grado: "2gup" }, { fecha_nacimiento: nacidoHace(16), grado: "2gup" }]) {
+    const d = await deportista(cambios);
+    await falla(403, "POST", "/auth/perfil-entrenador", d, {});
+    assert.deepEqual([(await perfil(d)).rol, (await perfil(d)).es_entrenador], ["practicante", false]);
+  }
+  await falla(401, "POST", "/auth/cambiar-perfil", null, { perfil: "entrenador" });
+  const e = await entrenador();
+  await falla(400, "POST", "/auth/cambiar-perfil", e, { perfil: "admin" });
+  assert.equal((await entrar(e)).usuario.rol, "entrenador");
+});
+
+prueba("migración 009: agrega el cambio de perfil a una base con cuentas, dos veces, sin cambiarlas", async () => {
+  const { aplicarArchivo, CARPETA } = require("../scripts/aplicarMigracion");
+  const e = await entrenador();
+  const d = await deportista();
+  await pool.query("ALTER TABLE usuarios DROP COLUMN ultimo_perfil");
+  await pool.query("ALTER TABLE accesos DROP COLUMN perfil");
+  const conexion = await pool.getConnection();
+  for (let i = 0; i < 2; i++) await aplicarArchivo(conexion, path.join(CARPETA, "009_cambiar_perfil.sql"));
+  conexion.release();
+  assert.equal((await perfil(e)).habilitacion.estado, "habilitado"); // con la misma sesión abierta
+  assert.equal((await perfil(d)).rol, "practicante");
+});
