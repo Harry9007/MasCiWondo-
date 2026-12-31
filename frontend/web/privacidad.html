@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MasCiWondo · Aviso de privacidad</title>
+  <link rel="stylesheet" href="./css/estilos.css" />
+</head>
+<body>
+  <header class="topbar"><div><p class="marca">MasCiWondo</p></div></header>
+  <main class="contenedor">
+    <!-- Si cambia lo que dice, cambiar también VERSION_AVISO en backend/src/services/privacidadService.js -->
+    <article class="panel stack angosto">
+      <h1>Aviso de privacidad</h1>
+      <p class="ayuda-corta">Versión de diciembre de 2026</p>
+
+      <h2>Qué datos guardamos</h2>
+      <ul class="lista-vinetas">
+        <li>Tu nombre, tu correo y tu contraseña. La contraseña se guarda protegida: nadie puede leerla.</li>
+        <li>Tu fecha de nacimiento, cinturón, modalidad, nivel, institución y próximo torneo.</li>
+        <li>Datos de salud: si tienes una lesión o molestia y en qué zona, tu esfuerzo y los resultados de tus tests.</li>
+        <li>Tus planes, sesiones, rutinas y notas.</li>
+        <li>Si eres entrenador: tus seminarios y la foto de tus certificados.</li>
+        <li>Si eres menor de 18 años: el nombre del adulto que dio su permiso.</li>
+      </ul>
+
+      <h2>Para qué los usamos</h2>
+      <p>Para crear tus entrenamientos con una carga adecuada para ti y, si tú quieres, para que tu entrenador los siga.
+        No vendemos tus datos ni los usamos para publicidad.</p>
+      <p>Los datos de salud son sensibles y no estás obligado a darlos. Sin la respuesta sobre lesiones no podemos crear planes para ti.</p>
+
+      <h2>Quién los ve</h2>
+      <ul class="lista-vinetas">
+        <li>Tú.</li>
+        <li>El entrenador al que le des un código, hasta que dejes de compartir. No ve tu correo ni tu fecha de nacimiento.</li>
+        <li>El administrador revisa los datos y certificados de quienes piden ser entrenadores. También administra la base de datos, así que técnicamente puede acceder a ella.</li>
+      </ul>
+      <p>El programa funciona con servicios de otras empresas, que pueden guardar los datos fuera de tu país: Render (servidor),
+        TiDB Cloud (base de datos), GitHub (páginas), Google (tipos de letra) y Resend o Brevo (correos).</p>
+
+      <h2>Menores de 18 años</h2>
+      <p>Necesitan el permiso de su mamá, su papá o su acudiente. Ese adulto puede pedir que se corrijan o borren los datos.</p>
+
+      <h2>Tus derechos</h2>
+      <p>Puedes ver y corregir tus datos en <strong>Perfil</strong>, retirar tu permiso y borrar tu cuenta ahí mismo.
+        Al borrarla se eliminan tus datos del programa. Los planes que hayas creado para otras personas se quedan con ellas.
+        Las copias de respaldo de los proveedores pueden tardar un tiempo más en borrarse.</p>
+
+      <h2>Contacto</h2>
+      <p id="contacto">Para preguntas o reclamos, escribe a masciwondo@gmail.com.</p>
+      <p><a href="./index.html">Volver al programa</a></p>
+    </article>
+  </main>
+  <script src="./js/api.js"></script>
+  <script src="./js/privacidad.js"></script>
+</body>
+</html>

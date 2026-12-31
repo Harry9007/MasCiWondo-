@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MasCiWondo · Crear plan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/estilos.css" />
+</head>
+<body data-rol="entrenador">
+  <main class="contenedor">
+    <section class="panel stack" id="panel-macrociclo">
+      <h1>Crear con opciones avanzadas</h1>
+      <p class="ayuda-corta">Si no necesitas elegir el modelo, es más fácil <a href="./planes.html?nuevo=1">crear el plan paso a paso</a>.</p>
+
+      <form id="form-macrociclo" class="grid-form">
+        <label id="campo-deportista" hidden>
+          Deportista
+          <select id="practicanteId" data-lista-deportistas="Sin deportista (plantilla)" data-solo-ajustar></select>
+        </label>
+
+        <label>
+          Nombre del plan
+          <input type="text" id="titulo" placeholder="Ej. Preparación Torneo Nacional 2027" required />
+        </label>
+
+        <label>
+          Modelo del plan
+          <select id="modeloPeriodizacion">
+            <option value="atr" selected>ATR (Acumulación, Transformación, Realización)</option>
+            <option value="preparatorio_competitivo">Preparatorio - Competitivo</option>
+          </select>
+        </label>
+
+        <label>
+          Cuánto abarca
+          <select id="granularidadGeneracion">
+            <option value="mes" selected>Mes</option>
+            <option value="semana">Semana</option>
+            <option value="dia">Día</option>
+            <option value="anio">Año</option>
+          </select>
+        </label>
+
+        <label>
+          Empieza el (lunes)
+          <input type="date" id="fechaInicio" required />
+        </label>
+
+        <label>
+          Termina el (opcional)
+          <input type="date" id="fechaFin" />
+        </label>
+
+        <label>
+          Objetivo
+          <input type="text" id="objetivoPrincipal" placeholder="Ej. Pico competitivo Kyorugi" required />
+        </label>
+
+        <label>
+          Modalidad
+          <select id="modalidad">
+            <option value="kyorugi">Kyorugi</option>
+            <option value="poomsae">Poomsae</option>
+            <option value="mixto">Mixto</option>
+          </select>
+        </label>
+
+        <label>
+          Duración de cada sesión
+          <select id="duracionMin">
+            <option value="60">60 minutos</option>
+            <option value="75">75 minutos</option>
+            <option value="90">90 minutos</option>
+          </select>
+        </label>
+
+        <fieldset class="span-2 subcard">
+          <legend>Días de entrenamiento</legend>
+          <p class="ayuda-corta">En orden: técnica, gimnasio, táctica y potencia, y mixto. Deja al menos un día libre entre el 2.º y el 3.º.</p>
+          <div class="grid-form">
+            <label class="opcion"><input type="checkbox" name="diasActivos" value="lunes" checked /> Lunes</label>
+            <label class="opcion"><input type="checkbox" name="diasActivos" value="martes" checked /> Martes</label>
+            <label class="opcion"><input type="checkbox" name="diasActivos" value="miercoles" /> Miércoles</label>
+            <label class="opcion"><input type="checkbox" name="diasActivos" value="jueves" checked /> Jueves</label>
+            <label class="opcion"><input type="checkbox" name="diasActivos" value="viernes" checked /> Viernes</label>
+            <label class="opcion"><input type="checkbox" name="diasActivos" value="sabado" /> Sábado</label>
+            <label class="opcion"><input type="checkbox" name="diasActivos" value="domingo" /> Domingo</label>
+          </div>
+        </fieldset>
+
+        <div class="span-2 subcard" id="confirmar-datos" hidden></div>
+
+        <div class="span-2 acciones">
+          <button type="submit" class="btn-primario">Crear plan</button>
+        </div>
+      </form>
+      <div id="resultado-macrociclo" class="resultado-box"></div>
+    </section>
+
+  </main>
+
+  <script src="./js/api.js"></script>
+  <script src="./js/interfaz.js"></script>
+  <script src="./js/navegacion.js"></script>
+  <script src="./js/csv.js"></script>
+  <script src="./js/macrociclo.js"></script>
+</body>
+</html>

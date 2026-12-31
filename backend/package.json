@@ -1,0 +1,24 @@
+{
+  "name": "taekwondo-ciclos-backend",
+  "version": "1.0.0",
+  "description": "API para generacion de ciclos de entrenamiento de Taekwondo y autorregulacion por sobrecarga",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test",
+    "generar-sql": "node scripts/generarSqlBiblioteca.js",
+    "migrar": "node scripts/aplicarMigracion.js",
+    "hacer-admin": "node scripts/hacerAdmin.js",
+    "restablecer-clave": "node scripts/restablecerClave.js",
+    "probar-correo": "node scripts/probarCorreo.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "mysql2": "^3.11.4",
+    "pdfkit": "0.21.0",
+    "write-excel-file": "4.1.18"
+  }
+}

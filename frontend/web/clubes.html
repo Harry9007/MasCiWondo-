@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MasCiWondo · Buscar un club</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/estilos.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="marca">MasCiWondo</p>
+      <p class="subtitulo">Conoce los clubes y lo que ofrecen</p>
+    </div>
+    <nav class="nav-links" aria-label="Menú">
+      <a href="./clubes.html">Buscar un club</a>
+      <a href="./index.html">Entrar</a>
+    </nav>
+  </header>
+
+  <main class="contenedor">
+    <section class="panel stack">
+      <h1>Buscar un club</h1>
+      <form id="form-buscar-club" class="barra-filtro">
+        <label class="ancho">Nombre del club<input name="nombre" minlength="3" maxlength="120" required /></label>
+        <button class="btn-primario">Buscar</button>
+        <p data-mensaje class="feedback-msg" aria-live="polite"></p>
+      </form>
+      <div id="resultados-clubes" class="lista-sesiones"></div>
+    </section>
+    <div id="club-elegido"></div>
+  </main>
+
+  <script src="./js/api.js"></script>
+  <script src="./js/interfaz.js"></script>
+  <script src="./js/fichaClub.js"></script>
+  <script src="./js/clubes.js"></script>
+</body>
+</html>
