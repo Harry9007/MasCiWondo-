@@ -171,6 +171,7 @@ hr { border: 0; border-top: 1px solid var(--borde); }
 summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: var(--e2); font-weight: 600; color: var(--azul); }
 summary::before { content: ""; width: 0.5em; height: 0.5em; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(-45deg); flex: none; }
 details[open] > summary::before { transform: rotate(45deg); }
+summary.btn-secundario { width: fit-content; }
 
 /* --- Botones y campos --- */
 .btn-primario, .btn-secundario, .btn-mini, .btn-peligro, .btn-acceso {

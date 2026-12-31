@@ -247,7 +247,7 @@ function pintarEstado(usuario) {
 function pintarClave(usuario) {
   porId("panel-clave").innerHTML = html`
     <h2>Contraseña</h2>
-    <details><summary>Cambiar contraseña</summary>
+    <details><summary class="btn-secundario">Cambiar contraseña</summary>
       <form id="form-clave" class="stack" novalidate>
         <input type="email" autocomplete="username" value="${usuario.email}" hidden readonly />
         <label>Contraseña actual<input type="password" name="actual" autocomplete="current-password" required /></label>
@@ -594,9 +594,9 @@ async function pintarFicha(aviso = "") {
 iniciarPagina(async (usuario) => {
   porId("app").innerHTML = html`
     <section class="panel stack" id="panel-perfil"></section>
+    <section class="panel stack" id="panel-clave"></section>
     <section class="panel stack" id="panel-estado" hidden></section>
     <section class="panel stack" id="panel-correo" hidden></section>
-    <section class="panel stack" id="panel-clave"></section>
     <section class="panel stack">
       <h2>Cómo se ve la página</h2>
       <label class="opcion"><input type="checkbox" id="letra-grande" ${localStorage.getItem(LETRA_KEY) === "grande" && html`checked`} /> Letra más grande</label>
